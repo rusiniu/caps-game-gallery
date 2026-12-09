@@ -1,6 +1,6 @@
 window.CAPS_DATA = {
-  "generatedAt": "2026-12-09T22:53:07Z",
-  "count": 86,
+  "generatedAt": "2026-12-09T22:54:47Z",
+  "count": 88,
   "collections": [
     {
       "id": "90s",
@@ -264,6 +264,15 @@ window.CAPS_DATA = {
       "source": "firestore"
     },
     {
+      "id": "honeypot",
+      "title": "Honey Pot",
+      "type": "common",
+      "size": 6,
+      "supply": 600000,
+      "releasedAt": "2026-12-11T17:00:00Z",
+      "source": "firestore"
+    },
+    {
       "id": "kaidzen",
       "title": "[X] Kaidzen [改善]",
       "type": "premium",
@@ -342,6 +351,15 @@ window.CAPS_DATA = {
       "size": 6,
       "supply": 25000,
       "releasedAt": "2025-07-22T17:00:00Z",
+      "source": "firestore"
+    },
+    {
+      "id": "miamibrutal",
+      "title": "Miami Brutal",
+      "type": "event",
+      "size": 6,
+      "supply": 90000,
+      "releasedAt": "2026-12-09T17:00:00Z",
       "source": "firestore"
     },
     {

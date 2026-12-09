@@ -18,9 +18,9 @@ function getCollectionTypeInfo(type) {
 // ---------- утилиты ----------
 function escapeHtml(str) {
     if (!str) return '';
-    return String(str).replace(/[&<>]/g, m => (
-        m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;'
-    ));
+    return String(str).replace(/[&<>"']/g, m => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[m]));
 }
 
 function formatNumber(num) {
@@ -55,10 +55,36 @@ function fetchCollectionsList() {
         console.error('CAPS_DATA не загружен. Проверь <script src="data/collections.js">');
         return [];
     }
-    // сортировка по collection_id (как договорились)
-    return data.collections.slice().sort((a, b) =>
-        a.id.localeCompare(b.id, 'en', { sensitivity: 'base' })
-    );
+
+    // Сортировка:
+    // 1) сначала коллекции без releasedAt (или с невалидной датой) — в конце группы по id
+    // 2) затем по releasedAt: свежие → старые
+    function ts(c) {
+        if (!c.releasedAt) return null;
+        const t = new Date(c.releasedAt).getTime();
+        return isNaN(t) ? null : t;
+    }
+
+    return data.collections.slice().sort((a, b) => {
+        const ta = ts(a);
+        const tb = ts(b);
+
+        const aHas = ta !== null;
+        const bHas = tb !== null;
+
+        // без даты — всегда выше (в начале списка)
+        if (!aHas && !bHas) {
+            return a.id.localeCompare(b.id, 'en', { sensitivity: 'base' });
+        }
+        if (!aHas) return -1;
+        if (!bHas) return 1;
+
+        // обе с датой: новые (больше ts) — раньше
+        if (tb !== ta) return tb - ta;
+
+        // тай-брейк по id, чтобы порядок был стабильным
+        return a.id.localeCompare(b.id, 'en', { sensitivity: 'base' });
+    });
 }
 
 function getSnapshotMeta() {
