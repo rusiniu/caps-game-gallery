@@ -1,6 +1,6 @@
 window.CAPS_DATA = {
-  "generatedAt": "2026-12-09T22:54:47Z",
-  "count": 88,
+  "generatedAt": "2026-12-17T18:23:46Z",
+  "count": 89,
   "collections": [
     {
       "id": "90s",
@@ -126,6 +126,15 @@ window.CAPS_DATA = {
       "size": 3,
       "supply": 25000,
       "releasedAt": "2025-01-19T17:00:00Z",
+      "source": "firestore"
+    },
+    {
+      "id": "dogocat",
+      "title": "Dogocat",
+      "type": "common",
+      "size": 9,
+      "supply": 800000,
+      "releasedAt": "2026-12-21T17:00:00Z",
       "source": "firestore"
     },
     {

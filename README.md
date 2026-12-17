@@ -13,14 +13,12 @@
 | Страница | Назначение |
 |---|---|
 | `index.html` | Публичная галерея: табы по типам коллекций, мини-сетка, модалка с фишками |
-| `admin.html` | Внутренний редактор обогащения (тираж, дата релиза, ручной размер) |
 | `og-preview.html` | Шаблон OG-превью 1200×630 для соцсетей (скриншотится в `og-preview.png`) |
 
 ### Структура репозитория
 
 ``` text
 ├── index.html # публичная галерея
-├── admin.html # редактор enrichment (локальный инструмент)
 ├── og-preview.html # шаблон OG-превью
 ├── og-preview.png # готовая картинка для соцсетей (генерируется из шаблона)
 ├── favicon.svg # иконка сайта
@@ -30,7 +28,7 @@
 │ └── common.js # общие утилиты (URL картинок, форматирование, данные)
 ├── data/
 │ └── collections.js # снапшот коллекций (генерируется sync.py)
-├── enrichment.json # обогащённые вручную данные (тираж, дата релиза, размер)
+├── build_from_firestore.py # сборка снапшота из дампа базы (полная перезапись)
 ├── sync.py # скрипт синхронизации с API CapsTradeBot
 ├── .env.example # Шаблон для секретов
 └── .env # секреты (не коммитится)
@@ -38,10 +36,33 @@
 
 ## Как это работает
 
-1. **`sync.py`** забирает список коллекций из API CapsTradeBot, мёржит с `enrichment.json`, при необходимости «пробует» размер коллекции (проверяет существование `1.png … 30.png` в Firebase Storage) и генерирует `data/collections.js`.
-2. **`data/collections.js`** — это `window.CAPS_DATA = { generatedAt, count, collections: [...] }`. Подключается в `index.html` до `js/common.js`.
-3. **`index.html`** читает `window.CAPS_DATA` через `js/common.js`, рисует табы, мини-сетку и модалку. Картинки логотипов и фишек берутся напрямую из Firebase Storage по шаблону URL.
-4. **`admin.html`** — вспомогательный редактор: позволяет вручную заполнить тираж, дату релиза и размер, а затем экспортировать `enrichment.json`. Сам по себе ничего не сохраняет на сервере.
+Данные в `data/collections.js` попадают двумя путями.
+
+### 1. Ручная сборка из дампа базы (build_from_firestore.py)
+
+Основной источник данных. В корень репозитория кладётся дамп capsCollections.json, после чего запускается:
+
+
+``` bash
+python3 build_from_firestore.py
+```
+
+Скрипт полностью перезаписывает `data/collections.js`: парсит дамп, приводит типы коллекций к внутреннему формату (common, special, event, community, premium), сортирует по `id` и записывает снапшот. Никакого мержа — что в дампе, то и в файле.
+
+### 2. Автоматическая страховка (sync.py)
+
+Работает по крону и подстраховывает на случай, если ручная сборка давно не запускалась. Забирает список коллекций из API CapsTradeBot и аддитивно мёржит его в текущий снапшот:
+
+- записи с `source: "firestore"` не трогаются вообще;
+- записи с `source: "api"` обновляются только по пустым полям;
+- отсутствующие в снапшоте коллекции создаются с `source: "api"`, размер при необходимости добивается через probe;
+- записи, которых нет в API, не удаляются.
+
+Таким образом, ручная сборка из дампа всегда имеет приоритет, а крон лишь добавляет то, чего в снапшоте ещё нет.
+
+### 3. Отображение
+
+`index.html` читает `window.CAPS_DATA` через `js/common.js`, рисует табы, мини-сетку и модалку. Картинки логотипов и фишек берутся напрямую из Firebase Storage по шаблону URL.
 
 ### Формат данных
 
@@ -57,24 +78,16 @@ window.CAPS_DATA = {
       "title": "90s",
       "type": "common",
       "size": 21,
-      "sizeSource": "probe",     // probe | manual | unknown
       "supply": 175000,
-      "releasedAt": "2024-05-01"
+      "releasedAt": "2024-05-01",
+      "source": "firestore"   // firestore | api
     }
   ]
 };
 ```
 
-`enrichment.json`:
+Поля `size`, `supply`, `releasedAt` опциональны. Записи из дампа помечаются `source: "firestore",` записи, добавленные кроном, — `source: "api"`.
 
-``` json
-{
-  "90s": { "supply": 175000, "releasedAt": "2024-05-01", "size": 21 },
-  "kaidzen": { "supply": 2000 }
-}
-```
-
-Поля `size`, `supply`, `releasedAt` опциональны. Если `size` задан в `enrichment` — он получает `sizeSource: "manual"` и `sync.py` больше не пробует его автоматически.
 
 ## Установка и запуск
 
@@ -93,13 +106,20 @@ cp .env.example .env
 # вписать CAPSTRADE_TOKEN, при желании NTFY_*
 ```
 
-### Запуск
-```
-python3 sync.py --dry-run     # только посмотреть план, ничего не писать
-python3 sync.py --no-push     # записать data/collections.js, но не коммитить
-python3 sync.py               # полный цикл: запись + git commit + push
-python3 sync.py --force       # перепробовать размеры даже если size уже известен
+### Ручная сборка из дампа
 
+``` bash
+python3 build_from_firestore.py --dry-run   # посмотреть план, ничего не писать
+python3 build_from_firestore.py             # перезаписать data/collections.js
+python3 build_from_firestore.py --input capsCollections.json --output data/collections.js
+```
+
+### Синхронизация по API (страховка)
+
+``` bash
+python3 sync.py --dry-run   # только посмотреть план, ничего не писать
+python3 sync.py --no-push   # записать data/collections.js, но не коммитить
+python3 sync.py             # полный цикл: запись + git commit + push
 ```
 
 ### Cron (пример: раз в сутки в 03:00 UTC)
@@ -109,15 +129,11 @@ python3 sync.py --force       # перепробовать размеры даж
 
 ## Обновление данных
 
-### Ручное обогащение через админку
+### Ручной цикл
 
-1. Открыть `admin.html`.
-2. Заполнить тираж / дату релиза / размер.
-3. Нажать **Экспорт** `enrichment.json` — файл скачается.
-4. Положить его в корень репозитория (заменить существующий).
-5. Запустить `sync.py` — новые значения попадут в `data/collections.js`.
-
-Импорт (`Импорт JSON`) позволяет загрузить ранее сохранённый `enrichment.json` обратно в редактор — удобно при работе с другого устройства.
+- Положить свежий дамп capsCollections.json в корень репозитория.
+- Запустить python3 build_from_firestore.py.
+- Закоммитить и запушить data/collections.js.
 
 ### OG-превью
 
