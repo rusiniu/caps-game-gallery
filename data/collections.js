@@ -1,6 +1,6 @@
 window.CAPS_DATA = {
-  "generatedAt": "2026-12-17T18:23:46Z",
-  "count": 89,
+  "generatedAt": "2026-12-22T18:43:08Z",
+  "count": 90,
   "collections": [
     {
       "id": "90s",
@@ -621,6 +621,15 @@ window.CAPS_DATA = {
       "size": 9,
       "supply": 900000,
       "releasedAt": "2026-02-25T17:00:00Z",
+      "source": "firestore"
+    },
+    {
+      "id": "thenutcracker",
+      "title": "The Nutcracker",
+      "type": "event",
+      "size": 6,
+      "supply": 102027,
+      "releasedAt": "2026-12-27T17:00:00Z",
       "source": "firestore"
     },
     {
